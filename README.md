@@ -33,6 +33,16 @@ This is all in one repo, so it updates every 3 AM UTC, because RustDesk's Nightl
 > [!NOTE]  
 > You could use those commands for your `rpm-ostree`, RPM based `bootc` ([Fedora Atomic](https://fedoraproject.org/atomic-desktops/)) based systems. Or use the command to add the repo to your custom system images like [ublue-os/image-template](https://github.com/ublue-os/image-template). Please remember to remove `sudo` if you are using [ublue-os/image-template](https://github.com/ublue-os/image-template), and use `dnf` to install package.
 
+### Install the keyring
+
+```sh
+sudo dnf install -y jq && url=$(curl -s https://api.github.com/repos/xlionjuan/xlion-repo-archive-keyring/releases/latest | jq -r '.assets[] | select(.name | endswith(".rpm")) | .browser_download_url') && tmpfile="/tmp/$(basename "$url")" && curl -L "$url" -o "$tmpfile" && sudo rpm -Uvh --nosignature "$tmpfile"
+```
+
+Older HTTPS URL format for the `gpgkey=` will still supported, but discouraged, I strongly recommend you to switch to the keyring package.
+
+If you're encountering chicken and egg problem on the atomic systems, you could still manually replace the value of `gpgkey=` in the `.repo` file to `https://rustdesk-rpm-repo.xlion.dev/pubkey.pgp`
+
 ### latest
 
 ```bash
@@ -60,17 +70,7 @@ sed -i 's/github/gitlab/g' /etc/yum.repos.d/xlion-rustdesk-rpm-repo.repo
 
 ## Import/Verify GPG Key
 
-The fingerprint is:
-
-```
-1521 F219 00DB 3201 95AF A358 2BE8 3361 1FF6 0389
-```
-
-Pending rotated key: 
-
-```
-3E32 B16A 4821 C54B 53A2 58F2 8EBA 83B8 784E 3812
-```
+Not listed here anymore, check the [README of xlion-repo-archive-keyring](https://github.com/xlionjuan/xlion-repo-archive-keyring) 
 
 ## Install/Upgrade RustDesk
 
@@ -92,6 +92,14 @@ This repo provides two architectures
 * `arm64`  (aarch64)
 
 ## Import RPM repo
+
+### Install the keyring
+
+```sh
+sudo zypper install -y jq && url=$(curl -s https://api.github.com/repos/xlionjuan/xlion-repo-archive-keyring/releases/latest | jq -r '.assets[] | select(.name | endswith(".rpm")) | .browser_download_url') && tmpfile="/tmp/$(basename "$url")" && curl -L "$url" -o "$tmpfile" && sudo rpm -Uvh --nosignature "$tmpfile"
+```
+
+Older HTTPS URL format for the `gpgkey=` will still supported, but discouraged, I strongly recommend you to switch to the keyring package.
 
 ### latest
 
