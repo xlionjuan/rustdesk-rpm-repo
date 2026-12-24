@@ -23,6 +23,9 @@ defaults:
   run:
     shell: bash
 
+env:
+  REPO_DIRS_JSON: '["wwwroot/latest","wwwroot/latest-suse","wwwroot/nightly","wwwroot/nightly-suse"]'
+
 jobs:
   verify:
     name: Verify container
@@ -64,6 +67,43 @@ jobs:
             set -euo pipefail
             echo "WORKFOLDER_LATEST=$(mktemp -p /tmp -d xlion-repo.XXXXX)" >> "$GITHUB_ENV"
             echo "WORKFOLDER_NIGHTLY=$(mktemp -p /tmp -d xlion-repo.XXXXX)" >> "$GITHUB_ENV"
+            echo "WORKFOLDER_KEYRING=$(mktemp -p /tmp -d xlion-repo.XXXXX)" >> "$GITHUB_ENV"
+
+        - name: Bootstrap repo info for xlionjuan/xlion-repo-archive-keyring
+          env:
+            WORKFOLDER: ${{ env.WORKFOLDER_KEYRING }}
+          run: |
+            set -euo pipefail
+            xlion-repo-utils-gh --workfolder $WORKFOLDER --repo xlionjuan/xlion-repo-archive-keyring
+
+        - name: Download keyring
+          env:
+            WORKFOLDER: ${{ env.WORKFOLDER_KEYRING }}
+          run: |
+            set -euo pipefail
+            cd $WORKFOLDER
+            cat dl_urls.txt | grep -E '\.rpm$' | wget2 --input-file=-
+            xlion-repo-utils-gh --verify --workfolder $WORKFOLDER
+
+        - name: Verify Keyring
+          env:
+            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            WORKFOLDER: ${{ env.WORKFOLDER_KEYRING }}
+          run: |
+            set -euo pipefail
+            cd "$WORKFOLDER"
+            gh attestation verify --owner xlionjuan --predicate-type 'https://in-toto.io/attestation/release' xlion-repo-archive-keyring*
+
+        - name: Copy keyring to rpm folder
+          env:
+            WORKFOLDER: ${{ env.WORKFOLDER_KEYRING }}
+          run: |
+            set -euo pipefail
+            # Folder list
+            mapfile -t REPO_DIRS < <(jq -r '.[]' <<< "$REPO_DIRS_JSON")
+            for d in "${REPO_DIRS[@]}"; do
+              cp "$WORKFOLDER"/*.rpm "$d/"
+            done
 
         - name: Bootstrap repo info for RustDesk latest
           env:
@@ -182,19 +222,6 @@ jobs:
               --rpmkeys-import
           env:
             GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-
-        - name: Define the lists of folder
-          run: |
-            set -euo pipefail
-            printf '%s\n' \
-              'REPO_DIRS_JSON<<JSON' \
-              '[' \
-              '  "wwwroot/latest",' \
-              '  "wwwroot/latest-suse",' \
-              '  "wwwroot/nightly",' \
-              '  "wwwroot/nightly-suse"' \
-              ']' \
-              'JSON' >> "$GITHUB_ENV"
 
         - name: Sign RPMs
           run: |
